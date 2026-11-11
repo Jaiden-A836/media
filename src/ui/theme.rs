@@ -1,5 +1,6 @@
 //! Industrial Forge palette, with a plain fallback when color is unavailable.
 
+use forge_tui::theme::Palette;
 use ratatui::style::{Color, Modifier, Style};
 
 pub struct Theme {
@@ -37,19 +38,20 @@ impl Theme {
                 color: false,
             };
         }
+        let p = Palette::default();
         Self {
-            bg: Color::Rgb(23, 27, 33),
-            surface: Color::Rgb(52, 59, 70),
-            deep: Color::Rgb(34, 39, 47),
-            orange: Color::Rgb(217, 120, 57),
-            rust: Color::Rgb(169, 78, 59),
-            steel: Color::Rgb(143, 156, 172),
-            text: Color::Rgb(229, 232, 238),
-            muted: Color::Rgb(165, 173, 185),
-            border: Color::Rgb(72, 81, 93),
-            ok: Color::Rgb(121, 184, 155),
-            warn: Color::Rgb(213, 161, 95),
-            err: Color::Rgb(209, 123, 112),
+            bg: p.background,
+            surface: p.surface_raised,
+            deep: p.surface,
+            orange: p.accent,
+            rust: p.accent2,
+            steel: p.code,
+            text: p.text_primary,
+            muted: p.muted,
+            border: p.border,
+            ok: p.ok,
+            warn: p.warn,
+            err: p.err,
             color: true,
         }
     }
