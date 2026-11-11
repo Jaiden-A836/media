@@ -7,7 +7,7 @@ license = "MIT"
 readme = "README.md"
 
 [dependencies]
-forge-ui = { path = "../forge-ui" }
+forge-ui = { git = "https://github.com/Jaiden-A836/forge-ui", rev = "e0170439ea095b980a7217e2b79cf195656fe4ba" }
 clap = { version = "4.6.7", features = ["derive"] }
 cpal = "0.18.2"
 crossterm = "0.29.0"
