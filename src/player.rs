@@ -46,6 +46,14 @@ impl Player {
         }
     }
 
+    /// Tell the decoder how large a picture the stage can show, in pixels.
+    pub fn set_video_box(&self, width: u32, height: u32) {
+        self.audio
+            .shared
+            .video_box
+            .store(crate::video::pack_box(width, height), Ordering::Relaxed);
+    }
+
     pub fn set_fps(&mut self, fps: u8) {
         self.fps = fps.clamp(4, 24);
     }

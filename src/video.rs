@@ -78,11 +78,16 @@ impl Drop for VideoEngine {
 
 struct Job {
     path: PathBuf,
+    /// Size of the source picture, kept so a new stage size can refit it.
+    source: (u32, u32),
+    /// Stage box this job was sized for.
+    view: u64,
     width: u32,
     height: u32,
     fps: u8,
     start_ms: u64,
     index: u64,
+    started: std::time::Instant,
     stdout: Option<std::process::ChildStdout>,
 }
 
@@ -107,6 +112,24 @@ fn video_loop(rx: Receiver<VideoCmd>, shared: Arc<Shared>, child: Arc<Mutex<Opti
         let Some(current) = job.as_mut() else {
             continue;
         };
+        let view = shared.video_box.load(Ordering::Relaxed);
+        if view != current.view && current.started.elapsed() > Duration::from_millis(400) {
+            let restart = Duration::from_millis(shared.position_ms.load(Ordering::Relaxed));
+            let request = (current.path.clone(), current.source, current.fps);
+            let _ = apply(
+                VideoCmd::Start {
+                    path: request.0,
+                    width: request.1 .0,
+                    height: request.1 .1,
+                    fps: request.2,
+                    start: restart,
+                },
+                &mut job,
+                &child,
+                &shared,
+            );
+            continue;
+        }
         let fps = current.fps.max(1) as u64;
         let pts = current.start_ms + current.index.saturating_mul(1000) / fps;
         let position = shared.position_ms.load(Ordering::Relaxed);
@@ -117,8 +140,7 @@ fn video_loop(rx: Receiver<VideoCmd>, shared: Arc<Shared>, child: Arc<Mutex<Opti
         if position > pts + 800 && current.index > 0 {
             let restart = Duration::from_millis(position);
             let path = current.path.clone();
-            let width = current.width;
-            let height = current.height;
+            let (width, height) = current.source;
             let fps = current.fps;
             let _ = apply(
                 VideoCmd::Start {
@@ -205,16 +227,20 @@ fn apply(
             start,
         } => {
             stop_job(job, child);
-            let (width, height) = preview_size(width, height);
-            match spawn_ffmpeg(&path, width, height, fps, start, child) {
+            let view = shared.video_box.load(Ordering::Relaxed);
+            let (decode_width, decode_height) = preview_size(width, height, view);
+            match spawn_ffmpeg(&path, decode_width, decode_height, fps, start, child) {
                 Ok(stdout) => {
                     *job = Some(Job {
                         path,
-                        width,
-                        height,
+                        source: (width, height),
+                        view,
+                        width: decode_width,
+                        height: decode_height,
                         fps: fps.clamp(4, 24),
                         start_ms: start.as_millis() as u64,
                         index: 0,
+                        started: std::time::Instant::now(),
                         stdout: Some(stdout),
                     });
                     set_note(shared, "");
@@ -233,7 +259,7 @@ trait JobRequest {
 impl JobRequest for Option<Job> {
     fn clone_request(&self) -> Option<(PathBuf, u32, u32, u8)> {
         self.as_ref()
-            .map(|job| (job.path.clone(), job.width, job.height, job.fps))
+            .map(|job| (job.path.clone(), job.source.0, job.source.1, job.fps))
     }
 }
 
@@ -249,9 +275,7 @@ fn spawn_ffmpeg(
         "ffmpeg is not installed, so video frames stay hidden. Audio controls still work."
             .to_string()
     })?;
-    let filter = format!(
-        "scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black,fps={fps}"
-    );
+    let filter = format!("scale={width}:{height}:flags=bicubic,fps={fps}");
     let mut child = Command::new(ffmpeg)
         .arg("-hide_banner")
         .arg("-loglevel")
@@ -310,17 +334,34 @@ fn set_note(shared: &Shared, message: &str) {
     *shared.note.lock().unwrap_or_else(|err| err.into_inner()) = message.to_string();
 }
 
-pub fn preview_size(width: u32, height: u32) -> (u32, u32) {
+/// Pixel size to decode at: the source picture fitted inside the stage box, never enlarged.
+///
+/// `view` packs the box as width in the high 32 bits and height in the low. A zero box (the
+/// stage is not measured yet) falls back to a modest size.
+pub fn preview_size(width: u32, height: u32, view: u64) -> (u32, u32) {
+    let (box_w, box_h) = unpack_box(view);
+    let (box_w, box_h) = if box_w < 2 || box_h < 2 {
+        (480, 360)
+    } else {
+        (box_w, box_h)
+    };
     if width < 2 || height < 2 {
-        return (480, 270);
+        return (box_w.max(2) & !1, (box_w * 9 / 16).max(2) & !1);
     }
-    let mut fitted_width = 480.min(width).max(2);
-    let mut fitted_height = ((fitted_width as u64 * height as u64) / width as u64).max(2) as u32;
-    if fitted_height > 360 {
-        fitted_height = 360;
-        fitted_width = ((fitted_height as u64 * width as u64) / height as u64).max(2) as u32;
-    }
+    let scale = (box_w as f64 / width as f64)
+        .min(box_h as f64 / height as f64)
+        .min(1.0);
+    let fitted_width = ((width as f64 * scale).round() as u32).max(2) & !1;
+    let fitted_height = ((height as f64 * scale).round() as u32).max(2) & !1;
     (fitted_width.max(2), fitted_height.max(2))
+}
+
+pub fn pack_box(width: u32, height: u32) -> u64 {
+    ((width as u64) << 32) | height as u64
+}
+
+fn unpack_box(view: u64) -> (u32, u32) {
+    ((view >> 32) as u32, view as u32)
 }
 
 #[cfg(test)]
@@ -328,10 +369,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preview_keeps_a_wide_frame_inside_the_budget() {
-        let (width, height) = preview_size(1920, 1080);
-        assert!(width <= 480);
-        assert!(height <= 360);
-        assert!(width >= 2 && height >= 2);
+    fn preview_fits_the_stage_box_and_keeps_the_aspect() {
+        let (width, height) = preview_size(1920, 1080, pack_box(640, 480));
+        assert_eq!((width, height), (640, 360));
+        let (width, height) = preview_size(1080, 1920, pack_box(640, 480));
+        assert_eq!((width, height), (270, 480));
+    }
+
+    #[test]
+    fn preview_never_enlarges_a_small_source() {
+        assert_eq!(preview_size(320, 180, pack_box(960, 540)), (320, 180));
+    }
+
+    #[test]
+    fn preview_without_a_measured_stage_stays_small() {
+        let (width, height) = preview_size(1920, 1080, 0);
+        assert!(width <= 480 && height <= 360);
     }
 }

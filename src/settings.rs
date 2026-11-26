@@ -100,6 +100,7 @@ impl TrimFormat {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub volume: f32,
     pub speed: f32,

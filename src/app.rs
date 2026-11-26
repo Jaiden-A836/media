@@ -264,10 +264,10 @@ impl App {
         else {
             return false;
         };
-        self.protocol = Some(
-            self.image_picker
-                .new_resize_protocol(image::DynamicImage::ImageRgb8(image)),
-        );
+        self.protocol = Some(crate::terminal::frame_protocol(
+            &self.image_picker,
+            image::DynamicImage::ImageRgb8(image),
+        ));
         self.frame_seq = frame.seq;
         true
     }

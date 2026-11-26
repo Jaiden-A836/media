@@ -35,6 +35,8 @@ pub struct Shared {
     pub ended: AtomicBool,
     pub seeking: AtomicBool,
     pub viz: AtomicBool,
+    /// Largest picture the stage can show, in pixels: width in the high 32 bits, height in the low.
+    pub video_box: AtomicU64,
     pub device_channels: usize,
     pub device_rate: u32,
     queue: Mutex<SampleQueue>,
@@ -164,6 +166,7 @@ impl Shared {
             ended: AtomicBool::new(false),
             seeking: AtomicBool::new(false),
             viz: AtomicBool::new(true),
+            video_box: AtomicU64::new(0),
             device_channels: channels.max(1),
             device_rate: rate.max(1),
             queue: Mutex::new(SampleQueue {

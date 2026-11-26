@@ -5,7 +5,7 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Gauge, Paragraph, Wrap};
 use ratatui::Frame;
-use ratatui_image::{picker::ProtocolType, StatefulImage};
+use ratatui_image::{picker::ProtocolType, Resize, StatefulImage};
 
 use crate::app::{App, Focus, Hits, Overlay, TrimFocus, TrimUi};
 use crate::input;
@@ -118,10 +118,15 @@ fn draw_stage(frame: &mut Frame, app: &mut App, area: Rect, theme: &Theme) {
     if inner.width < 2 || inner.height < 2 {
         return;
     }
+    let (box_w, box_h) =
+        crate::terminal::stage_pixels(&app.image_picker, inner.width, inner.height);
+    app.player.set_video_box(box_w, box_h);
     let frame_ready = app.prepare_frame();
     if app.color && frame_ready {
         if let Some(protocol) = app.protocol.as_mut() {
-            frame.render_stateful_widget(StatefulImage::default(), inner, protocol);
+            let fitted = protocol.size_for(Resize::Fit(None), inner.into());
+            let target = forge_ui::widgets::centered(inner, fitted.width, fitted.height);
+            frame.render_stateful_widget(StatefulImage::default(), target, protocol);
             if let Some(Err(_)) = protocol.last_encoding_result() {
                 app.image_picker.set_protocol_type(ProtocolType::Halfblocks);
                 app.renderer = "halfblocks".to_string();
