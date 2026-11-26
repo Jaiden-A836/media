@@ -15,6 +15,8 @@ struct Cli {
 }
 
 fn main() -> ExitCode {
+    // Resolve the palette to what this terminal can show (256 or 16 colors, or none).
+    forge_ui::theme::init_default();
     let cli = Cli::parse();
     match media::run(cli.files) {
         Ok(()) => ExitCode::SUCCESS,

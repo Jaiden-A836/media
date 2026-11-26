@@ -1,6 +1,5 @@
 //! Industrial Forge palette, with a plain fallback when color is unavailable.
 
-use forge_ui::theme::Palette;
 use ratatui::style::{Color, Modifier, Style};
 
 pub struct Theme {
@@ -38,7 +37,7 @@ impl Theme {
                 color: false,
             };
         }
-        let p = Palette::default();
+        let p = forge_ui::theme::palette();
         Self {
             bg: p.background,
             surface: p.surface_raised,
