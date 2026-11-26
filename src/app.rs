@@ -48,11 +48,9 @@ pub enum TrimFocus {
 pub struct Hits {
     pub progress: Rect,
     pub volume: Rect,
-    pub play: Rect,
-    pub stop: Rect,
-    pub prev: Rect,
-    pub next: Rect,
-    pub mute: Rect,
+    pub buttons: Vec<(Rect, Action)>,
+    pub stage: Rect,
+    pub queue_area: Rect,
     pub queue: Vec<(Rect, usize)>,
     pub browser: Vec<(Rect, usize)>,
     pub timeline: Rect,
@@ -210,7 +208,7 @@ impl App {
 
     pub fn event_loop(
         &mut self,
-        terminal: &mut Terminal<CrosstermBackend<std::io::Stdout>>,
+        terminal: &mut Terminal<CrosstermBackend<crate::terminal::Output>>,
     ) -> Result<()> {
         while !self.quit {
             terminal
@@ -891,6 +889,12 @@ impl App {
         let column = mouse.column;
         let row = mouse.row;
         match mouse.kind {
+            MouseEventKind::ScrollUp if contains(self.hits.queue_area, column, row) => {
+                self.queue.move_cursor(-1)
+            }
+            MouseEventKind::ScrollDown if contains(self.hits.queue_area, column, row) => {
+                self.queue.move_cursor(1)
+            }
             MouseEventKind::ScrollUp => self.player.change_volume(0.05),
             MouseEventKind::ScrollDown => self.player.change_volume(-0.05),
             MouseEventKind::Down(MouseButton::Left) => self.click(column, row),
@@ -933,16 +937,16 @@ impl App {
         } else if contains(self.hits.volume, column, row) {
             self.drag = Drag::Volume;
             self.volume_ratio(horizontal_ratio(self.hits.volume, column));
-        } else if contains(self.hits.play, column, row) {
+        } else if let Some(action) = self
+            .hits
+            .buttons
+            .iter()
+            .find(|(rect, _)| contains(*rect, column, row))
+            .map(|(_, action)| action.clone())
+        {
+            self.apply(action);
+        } else if contains(self.hits.stage, column, row) {
             self.play_or_preview();
-        } else if contains(self.hits.stop, column, row) {
-            self.player.stop();
-        } else if contains(self.hits.prev, column, row) {
-            self.skip(-1);
-        } else if contains(self.hits.next, column, row) {
-            self.skip(1);
-        } else if contains(self.hits.mute, column, row) {
-            self.player.toggle_mute();
         } else if let Some((_, index)) = self
             .hits
             .queue

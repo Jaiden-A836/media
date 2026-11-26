@@ -91,7 +91,7 @@ In the file browser, `j` and `k` or the arrow keys move, enter opens, backspace 
 
 ### Mouse
 
-Click the progress bar to seek, including a drag. Click the transport buttons. Click or drag the volume bar, or scroll to change volume. Click a queued file to play it. Paste or drop a file path to open it. Dropping a path depends on the terminal sending a paste or a `file://` path.
+The top bar and the control rows are clickable: Open, Trim, Info, Queue, Settings and Help; previous, play or pause, stop, next; repeat, shuffle and mute; speed down and up. Click or drag the progress bar to seek. Click or drag the volume bar, or scroll over the player to change volume. Scroll over the queue to move through it. Click a queued file to play it. Click the picture to play or pause. Paste or drop a file path to open it. Dropping a path depends on the terminal sending a paste or a `file://` path.
 
 ### Trimming
 
@@ -112,13 +112,15 @@ A WAV decode test and a WAV trim test (when `ffmpeg` is on `PATH`) run in `cargo
 
 ## Terminal video
 
-`auto` draws Unicode half-blocks, which work in ordinary terminals. If the environment looks like Kitty, or like iTerm2, WezTerm, VS Code, mintty, Tabby, or Hyper, `auto` selects that protocol instead. Inside tmux, `auto` stays on half-blocks. Settings can force `halfblocks`, `kitty`, `sixel`, `iterm2`, or `text`. The app does not probe the terminal over stdin; that probe can keep reading keypresses after it times out. Half-blocks need color. `NO_COLOR` or the color setting off skips frame images. If a protocol fails to encode a frame, the app switches to half-blocks.
+At start the app asks the terminal which graphics protocol it answers (Kitty, Sixel or iTerm2) and how many pixels one cell is. `auto` uses that answer. If the terminal does not answer, `auto` falls back to the environment (Kitty, Ghostty, iTerm2, WezTerm, VS Code, mintty, Tabby, Hyper) and then to Unicode half-blocks. Inside tmux, `auto` stays on half-blocks unless the query succeeds. Settings can force `halfblocks`, `kitty`, `sixel`, `iterm2`, or `text`. Half-blocks need color. `NO_COLOR` or the color setting off skips frame images. If a protocol fails to encode a frame, the app switches to half-blocks.
+
+Kitty terminals reply to each image they receive. The app adds `q=2` to its Kitty commands so those replies are not read as key presses, and it sends every video frame under one image id so the terminal replaces the previous frame.
 
 Without FFmpeg, or with the text backend, video files still play their audio when a decoder is available. Seeking, pause, and the queue keep working. There is no separate mpv window.
 
-Preview frames are scaled to fit inside 480×360 and capped at the configured rate (4–24 fps, default 12). The audio clock is the timing source. If a frame drifts far ahead, FFmpeg is restarted at the current position.
+Frames are decoded at the size the stage can show, in pixels, and centered with the video's aspect ratio. Pixel protocols stay under a pixel budget (about 520,000 pixels for Kitty and iTerm2, 250,000 for Sixel) because every frame crosses the terminal connection. Half-blocks decode at one sample per column and two per row. The frame rate is capped at the configured rate (4–24 fps, default 12). Resizing the window restarts the decoder at the new size. The audio clock is the timing source. If a frame drifts far ahead, FFmpeg is restarted at the current position.
 
-Kitty, Sixel, and iTerm2 selection was implemented through [ratatui-image](https://github.com/benjajaja/ratatui-image). Those protocols were not exercised against a live terminal in this environment. Half-block rendering is the universal fallback.
+Protocol selection and drawing go through [ratatui-image](https://github.com/benjajaja/ratatui-image). Kitty was exercised against a live terminal (a Rio-based terminal on macOS): detection, fitting, centering, and frame updates. Sixel and iTerm2 were not exercised in this app. Half-block rendering is the universal fallback.
 
 ## Configuration
 
@@ -161,10 +163,9 @@ The UI sends commands to a player. It does not open audio devices or decode fram
 ## Known limitations
 
 - Linux and Windows were not executed in this repository's verification.
-- Live Kitty, Sixel, and iTerm2 drawing was not verified.
+- Live Sixel and iTerm2 drawing was not verified in this app.
 - Stream-copy trims follow keyframes.
 - Opus and some video soundtracks need FFmpeg.
 - Very small terminals hide the queue and compress the footer.
-- Sixel is available only when selected in settings. `auto` does not detect it.
 - Playback speed changes how queued audio is consumed. It is not a pitch-preserving time stretch.
 - Dropping files works only when the terminal delivers the path as paste text.

@@ -17,8 +17,11 @@ use ratatui_image::protocol::{StatefulProtocol, StatefulProtocolType};
 use crate::error::{Error, Result};
 use crate::settings::{colors_enabled, Settings, VideoBackend};
 
+/// Standard output with Kitty graphics replies silenced, so they do not read as key presses.
+pub type Output = forge_ui::QuietKitty<Stdout>;
+
 pub struct TerminalSession {
-    pub terminal: Terminal<CrosstermBackend<Stdout>>,
+    pub terminal: Terminal<CrosstermBackend<Output>>,
     pub picker: Picker,
     pub renderer: String,
     pub color: bool,
@@ -34,7 +37,7 @@ pub fn enter(settings: &Settings) -> Result<TerminalSession> {
     let _ = stdout.flush();
     let color = colors_enabled(settings);
     let (picker, renderer) = select_picker(settings.video_backend);
-    let backend = CrosstermBackend::new(stdout);
+    let backend = CrosstermBackend::new(forge_ui::QuietKitty::new(stdout));
     let terminal = match Terminal::new(backend) {
         Ok(terminal) => terminal,
         Err(err) => {

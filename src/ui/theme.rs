@@ -60,12 +60,6 @@ impl Theme {
         Style::default().fg(self.text).bg(self.bg)
     }
 
-    pub fn title(&self) -> Style {
-        Style::default()
-            .fg(self.orange)
-            .add_modifier(Modifier::BOLD)
-    }
-
     pub fn steel(&self) -> Style {
         Style::default()
             .fg(if self.color { self.steel } else { Color::Reset })
@@ -99,6 +93,36 @@ impl Theme {
         Style::default()
             .fg(self.orange)
             .bg(self.surface)
+            .add_modifier(Modifier::BOLD)
+    }
+
+    /// Top bar background.
+    pub fn bar(&self) -> Style {
+        Style::default().fg(self.text).bg(self.surface)
+    }
+
+    pub fn bar_muted(&self) -> Style {
+        Style::default().fg(self.muted).bg(self.surface)
+    }
+
+    /// The app name chip in the top bar.
+    pub fn chip(&self) -> Style {
+        Style::default()
+            .fg(self.bg)
+            .bg(self.orange)
+            .add_modifier(Modifier::BOLD)
+    }
+
+    /// A clickable control.
+    pub fn button(&self) -> Style {
+        Style::default().fg(self.text).bg(self.surface)
+    }
+
+    /// A clickable control that is on, or the main action.
+    pub fn primary(&self) -> Style {
+        Style::default()
+            .fg(self.bg)
+            .bg(self.orange)
             .add_modifier(Modifier::BOLD)
     }
 
